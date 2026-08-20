@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Práctica de Sistema Operativo</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body, html {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* BARRA SUPERIOR DE INSTRUCCIONES Y CRONÓMETRO */
+    #instruction-bar {
+      height: 65px;
+      background: #1e1e2d;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-bottom: 2px solid #3b3b54;
+      z-index: 3000;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+    }
+
+    .instruction-text {
+      font-size: 15px;
+      font-weight: 500;
+      max-width: 60%;
+      color: #e2e2e8;
+    }
+
+    .instruction-text strong {
+      color: #00d2ff;
+    }
+
+    .controls-container {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .timer-box {
+      background: #2a2a3d;
+      padding: 6px 14px;
+      border-radius: 8px;
+      font-size: 18px;
+      font-weight: bold;
+      color: #ff4757;
+      border: 1px solid #3f3f5a;
+    }
+
+    .action-btn {
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    /* Estado Deshabilitado (Gris) */
+    .action-btn:disabled {
+      background-color: #4a4a5a !important;
+      color: #888899 !important;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* Estado Habilitado */
+    .action-btn:enabled {
+      background-color: #2ed573;
+      color: white;
+      box-shadow: 0 4px 12px rgba(46, 213, 115, 0.4);
+    }
+    .action-btn:enabled:hover {
+      background-color: #26af5f;
+    }
+
+    /* CONTENEDOR PRINCIPAL DEL ESCRITORIO */
+    #desktop {
+      flex: 1;
+      position: relative;
+      background-size: cover;
+      background-position: center;
+      overflow: hidden;
+    }
+
+    /* ESTILOS POR SISTEMA OPERATIVO */
+    /* Windows */
+    .os-windows {
+      background-image: url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=1920');
+    }
+    .os-windows .taskbar {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 48px;
+      background: rgba(243, 243, 243, 0.85);
+      backdrop-filter: blur(15px);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+      z-index: 1000;
+    }
+
+    /* Linux / Ubuntu */
+    .os-linux {
+      background-image: url('https://images.unsplash.com/photo-1620641788421-7a1c342ea42e?q=80&w=1920');
+    }
+    .os-linux .taskbar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 50px;
+      height: 100%;
+      background: rgba(20, 20, 20, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 15px;
+      gap: 15px;
+      z-index: 1000;
+    }
+
+    /* macOS */
+    .os-macos {
+      background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=1920');
+    }
+    .os-macos .taskbar {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 55px;
+      background: rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(20px);
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      padding: 0 15px;
+      gap: 15px;
+      border: 1px solid rgba(255,255,255,0.3);
+      z-index: 1000;
+    }
+
+    /* ICONOS Y CARPETAS/ARCHIVOS EN ESCRITORIO */
+    .desktop-item {
+      position: absolute;
+      width: 85px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      cursor: pointer;
+      padding: 5px;
+      border-radius: 6px;
+      color: white;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+      font-size: 12px;
+      text-align: center;
+    }
+    .desktop-item:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+    .desktop-item img {
+      width: 48px;
+      height: 48px;
+      margin-bottom: 4px;
+    }
+
+    /* MENÚ CONTEXTUAL (CLIC DERECHO) */
+    #context-menu {
+      display: none;
+      position: absolute;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid #ccc;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 8px;
+      padding: 5px 0;
+      width: 180px;
+      z-index: 2000;
+    }
+    #context-menu .menu-item {
+      padding: 7px 15px;
+      font-size: 13px;
+      cursor: pointer;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    #context-menu .menu-item:hover {
+      background-color: #0078d4;
+      color: white;
+    }
+    #context-menu .submenu {
+      position: relative;
+    }
+    #context-menu .submenu-content {
+      display: none;
+      position: absolute;
+      left: 100%;
+      top: 0;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid #ccc;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      border-radius: 8px;
+      width: 170px;
+    }
+    #context-menu .submenu:hover .submenu-content {
+      display: block;
+    }
+
+    /* VENTANA DEL ADMINISTRADOR DE ARCHIVOS */
+    #file-explorer {
+      display: none;
+      position: absolute;
+      top: 60px;
+      left: 180px;
+      width: 680px;
+      height: 440px;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+      border: 1px solid rgba(0,0,0,0.2);
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 500;
+    }
+    .window-header {
+      height: 38px;
+      background: #f0f0f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 12px;
+      border-bottom: 1px solid #ddd;
+      cursor: move;
+    }
+    .window-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #444;
+    }
+    .window-controls button {
+      border: none;
+      background: transparent;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .window-controls .close-btn {
+      background: #ff5f56;
+      color: white;
+    }
+
+    .window-toolbar {
+      height: 42px;
+      background: #f9f9f9;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .toolbar-btn {
+      padding: 5px 8px;
+      font-size: 12px;
+      background: #fff;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .toolbar-btn:hover {
+      background: #e9e9e9;
+    }
+
+    .breadcrumb-bar {
+      height: 28px;
+      background: #fff;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      font-size: 12px;
+      color: #666;
+    }
+
+    .window-content {
+      flex: 1;
+      padding: 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 15px;
+      overflow-y: auto;
+      background: #fafafa;
+    }
+
+    .explorer-item {
+      width: 80px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      text-align: center;
+      color: #333;
+      word-break: break-word;
+    }
+    .explorer-item:hover {
+      background: #e5f3ff;
+    }
+    .explorer-item.selected {
+      background: #cce8ff;
+      border: 1px solid #99d1ff;
+    }
+    .explorer-item img {
+      width: 40px;
+      height: 40px;
+      margin-bottom: 5px;
+    }
+
+    .os-badge {
+      position: absolute;
+      bottom: 15px;
+      right: 15px;
+      background: rgba(0,0,0,0.5);
+      color: white;
+      padding: 5px 12px;
+      border-radius: 15px;
+      font-size: 12px;
+      backdrop-filter: blur(5px);
+      pointer-events: none;
+    }
+
+    /* OVERLAY DE MENSAJE FINAL */
+    #completion-modal {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 5000;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      color: white;
+    }
+
+    .modal-card {
+      background: #1e1e2d;
+      padding: 40px;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      border: 2px solid #00d2ff;
+      max-width: 500px;
+    }
+
+    .modal-card h1 {
+      font-size: 28px;
+      color: #2ed573;
+      margin-bottom: 15px;
+    }
+
+    .modal-card p {
+      font-size: 16px;
+      color: #d1d1e0;
+      margin-bottom: 25px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- BARRA DE INSTRUCCIONES Y CRONÓMETRO -->
+  <div id="instruction-bar">
+    <div class="instruction-text" id="instruction-display">
+      Cargando instrucción...
+    </div>
+    <div class="controls-container">
+      <div class="timer-box" id="timer-display">05:00</div>
+      <button class="action-btn" id="finish-btn" disabled onclick="completeExercise()">Terminado y calificar</button>
+    </div>
+  </div>
+
+  <!-- ESCRITORIO DEL SO -->
+  <div id="desktop">
+    <div class="os-badge" id="os-name">Cargando SO...</div>
+
+    <!-- Barra de Tareas según SO -->
+    <div class="taskbar">
+      <div class="desktop-item" style="position:relative; width:auto;" onclick="toggleExplorer()">
+        <img src="https://cdn-icons-png.flaticon.com/512/3767/3767084.png" style="width:32px; height:32px;" alt="Archivos">
+      </div>
+    </div>
+
+    <!-- Menú Contextual (Clic Derecho) -->
+    <div id="context-menu">
+      <div class="menu-item" onclick="createItemFromContext('folder')">📁 Nueva carpeta</div>
+      <div class="menu-item submenu">
+        📄 Nuevo archivo... ►
+        <div class="submenu-content">
+          <div class="menu-item" onclick="createItemFromContext('word')">📝 Doc Word (.docx)</div>
+          <div class="menu-item" onclick="createItemFromContext('excel')">📊 Doc Excel (.xlsx)</div>
+          <div class="menu-item" onclick="createItemFromContext('powerpoint')">📊 PowerPoint (.pptx)</div>
+          <div class="menu-item" onclick="createItemFromContext('pdf')">📕 Documento PDF (.pdf)</div>
+          <div class="menu-item" onclick="createItemFromContext('png')">🖼️ Imagen PNG (.png)</div>
+          <div class="menu-item" onclick="createItemFromContext('jpg')">🖼️ Imagen JPG (.jpg)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ventana del Explorador de Archivos -->
+    <div id="file-explorer">
+      <div class="window-header">
+        <span class="window-title">Administrador de Archivos</span>
+        <div class="window-controls">
+          <button class="close-btn" onclick="toggleExplorer()">×</button>
+        </div>
+      </div>
+      <div class="window-toolbar">
+        <button class="toolbar-btn" onclick="createItemInExplorer('folder')">📁 Carpeta</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('word')">📝 Word</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('excel')">📊 Excel</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('powerpoint')">📊 PPT</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('pdf')">📕 PDF</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('png')">🖼️ PNG</button>
+        <button class="toolbar-btn" onclick="createItemInExplorer('jpg')">🖼️ JPG</button>
+        <button class="toolbar-btn" onclick="renameSelectedItem()">✏️ Renombrar</button>
+        <button class="toolbar-btn" onclick="deleteSelectedItem()">🗑️ Eliminar</button>
+      </div>
+      <div class="breadcrumb-bar" id="breadcrumb">Escritorio</div>
+      <div class="window-content" id="explorer-content" onclick="deselectExplorerItems(event)">
+        <!-- Contenido dinámico del explorador -->
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE FINALIZACIÓN -->
+  <div id="completion-modal">
+    <div class="modal-card">
+      <h1>¡Muchas Felicidades! 🎉</h1>
+      <p>Lograste completar todas las instrucciones solicitadas en el tiempo límite.</p>
+      <button class="action-btn" style="background:#00d2ff; color:#1e1e2d;" onclick="location.reload()">Reiniciar Práctica</button>
+    </div>
+  </div>
+
+  <script>
+    // ICONOS PARA CADA TIPO DE ELEMENTO
+    const icons = {
+      folder: 'https://cdn-icons-png.flaticon.com/512/716/716784.png',
+      explorer: 'https://cdn-icons-png.flaticon.com/512/3767/3767084.png',
+      word: 'https://cdn-icons-png.flaticon.com/512/888/888883.png',
+      excel: 'https://cdn-icons-png.flaticon.com/512/888/888850.png',
+      powerpoint: 'https://cdn-icons-png.flaticon.com/512/888/888874.png',
+      pdf: 'https://cdn-icons-png.flaticon.com/512/337/337946.png',
+      png: 'https://cdn-icons-png.flaticon.com/512/337/337948.png',
+      jpg: 'https://cdn-icons-png.flaticon.com/512/337/337936.png'
+    };
+
+    // REPERTORIO AMPLIADO DE 20 INSTRUCCIONES DIVERSIFICADAS
+    const instructionsList = [
+      "Crea una carpeta llamada <strong>dinosaurio</strong> y dentro de ella crea un archivo PDF llamado <strong>triceratops.pdf</strong>.",
+      "Crea una carpeta llamada <strong>Escuela</strong> y dentro genera un documento de Word llamado <strong>Tarea.docx</strong>.",
+      "Crea una carpeta llamada <strong>Proyecto</strong> en el escritorio y adentro guarda un archivo de Excel con nombre <strong>Finanzas.xlsx</strong>.",
+      "Crea tres carpetas en el escritorio con los nombres que tú quieras.",
+      "Crea un documento de PowerPoint llamado <strong>Exposicion.pptx</strong> directamente en el escritorio.",
+      "Crea una carpeta con el nombre <strong>Fotos</strong> y adentro coloca una imagen llamada <strong>Vacaciones.png</strong>.",
+      "Crea una carpeta llamada <strong>Minecraft</strong> en el escritorio y adentro crea un documento JPG llamado <strong>Skin.jpg</strong>.",
+      "Crea una carpeta llamada <strong>Trabajo</strong>, dentro crea una subcarpeta llamada <strong>Informes</strong> y dentro guarda un archivo Word <strong>Reporte.docx</strong>.",
+      "Crea una imagen llamada <strong>Paisaje.jpg</strong> directamente en el escritorio.",
+      "Crea una carpeta llamada <strong>Juegos</strong> en el escritorio y luego cámbiale el nombre a <strong>Entretenimiento</strong>.",
+      "Crea un archivo PDF llamado <strong>Guia.pdf</strong> y una carpeta llamada <strong>Manuales</strong> en el escritorio.",
+      "Crea una carpeta llamada <strong>Musica</strong> y dentro crea dos carpetas: <strong>Rock</strong> y <strong>Pop</strong>.",
+      "Crea un documento de Excel llamado <strong>Inventario.xlsx</strong> directamente en el escritorio.",
+      "Crea una carpeta llamada <strong>Diseños</strong> y coloca adentro una imagen PNG llamada <strong>Logo.png</strong> y una JPG llamada <strong>Banner.jpg</strong>.",
+      "Crea una carpeta llamada <strong>Respaldos</strong>, dentro coloca un documento Word <strong>Copia.docx</strong> y luego elimínalo.",
+      "Crea una carpeta llamada <strong>Universidad</strong>, dentro crea la carpeta <strong>Semestre1</strong> y dentro un archivo PPT llamado <strong>Clase1.pptx</strong>.",
+      "Crea dos imágenes PNG en el escritorio llamadas <strong>Icono1.png</strong> e <strong>Icono2.png</strong>.",
+      "Crea una carpeta llamada <strong>Temporal</strong> en el escritorio y cámbiale el nombre a <strong>Archivados</strong>.",
+      "Crea una carpeta llamada <strong>Documentos</strong> y adentro coloca un archivo PDF <strong>Contrato.pdf</strong> y un Excel <strong>Pagos.xlsx</strong>.",
+      "Crea un documento Word llamado <strong>Borrador.docx</strong> en el escritorio y cámbiale el nombre a <strong>Final.docx</strong>."
+    ];
+
+    // ESTADO DEL SISTEMA
+    let fileSystem = { id: 'root', name: 'Escritorio', children: [] };
+    let currentFolder = fileSystem;
+    let selectedExplorerItem = null;
+    let contextMenuPos = { x: 0, y: 0 };
+    let itemCounter = 1;
+    let userHasInteracted = false;
+
+    // Cronómetro
+    let totalTimeSeconds = 300; // 5 minutos
+    let timerInterval = null;
+
+    // INICIALIZACIÓN
+    window.onload = () => {
+      startGlobalTimer();
+      loadNewExercise();
+    };
+
+    // CRONÓMETRO REGRESIVO GENERAL (5 MINUTOS)
+    function startGlobalTimer() {
+      const timerDisplay = document.getElementById('timer-display');
+      
+      timerInterval = setInterval(() => {
+        totalTimeSeconds--;
+
+        let minutes = Math.floor(totalTimeSeconds / 60);
+        let seconds = totalTimeSeconds % 60;
+
+        minutes = minutes < 10 ? '0' + minutes : minutes;
+        seconds = seconds < 10 ? '0' + seconds : seconds;
+
+        timerDisplay.textContent = `${minutes}:${seconds}`;
+
+        if (totalTimeSeconds <= 0) {
+          clearInterval(timerInterval);
+          showCompletionModal();
+        }
+      }, 1000);
+    }
+
+    function showCompletionModal() {
+      document.getElementById('completion-modal').style.display = 'flex';
+    }
+
+    // CARGAR UN NUEVO EJERCICIO E INSTRUCCIÓN
+    function loadNewExercise() {
+      fileSystem = { id: 'root', name: 'Escritorio', children: [] };
+      currentFolder = fileSystem;
+      itemCounter = 1;
+
+      userHasInteracted = false;
+      const finishBtn = document.getElementById('finish-btn');
+      finishBtn.disabled = true;
+
+      const randomIndex = Math.floor(Math.random() * instructionsList.length);
+      document.getElementById('instruction-display').innerHTML = "📌 <strong>Misión:</strong> " + instructionsList[randomIndex];
+
+      switchOS();
+      renderDesktop();
+      renderExplorer();
+    }
+
+    function registerUserInteraction() {
+      if (!userHasInteracted) {
+        userHasInteracted = true;
+        document.getElementById('finish-btn').disabled = false;
+      }
+    }
+
+    function completeExercise() {
+      if (userHasInteracted) {
+        alert("¡Ejercicio completado correctamente! Cargando nuevo ejercicio...");
+        loadNewExercise();
+      }
+    }
+
+    // CAMBIAR SISTEMA OPERATIVO ALEATORIAMENTE (33.3%)
+    function switchOS() {
+      const desktop = document.getElementById('desktop');
+      const osBadge = document.getElementById('os-name');
+      const rand = Math.random();
+
+      if (rand < 0.333) {
+        desktop.className = 'os-windows';
+        osBadge.textContent = 'Simulación: Windows 11';
+      } else if (rand < 0.666) {
+        desktop.className = 'os-linux';
+        osBadge.textContent = 'Simulación: Ubuntu Linux';
+      } else {
+        desktop.className = 'os-macos';
+        osBadge.textContent = 'Simulación: macOS';
+      }
+    }
+
+    // RENDERIZAR ELEMENTOS EN EL ESCRITORIO
+    function renderDesktop() {
+      const existingItems = document.querySelectorAll('.desktop-item-dynamic, .desktop-app-icon');
+      existingItems.forEach(el => el.remove());
+
+      const desktop = document.getElementById('desktop');
+
+      // 1. Icono del Explorador de Archivos
+      const appIcon = document.createElement('div');
+      appIcon.className = 'desktop-item desktop-app-icon';
+      appIcon.style.left = '20px';
+      appIcon.style.top = '20px';
+      appIcon.innerHTML = `<img src="${icons.explorer}"><br>Archivos`;
+      appIcon.ondblclick = () => openExplorer();
+      desktop.appendChild(appIcon);
+
+      // 2. Elementos creados en la raíz (Escritorio)
+      fileSystem.children.forEach(item => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'desktop-item desktop-item-dynamic';
+        itemEl.style.left = item.x + 'px';
+        itemEl.style.top = item.y + 'px';
+        itemEl.innerHTML = `<img src="${icons[item.type]}"><span>${item.name}</span>`;
+        
+        itemEl.ondblclick = (e) => {
+          e.stopPropagation();
+          if (item.type === 'folder') {
+            openFolderInExplorer(item);
+          } else {
+            alert(`No se puede abrir '${item.name}'. Solo las carpetas pueden abrirse.`);
+          }
+        };
+
+        desktop.appendChild(itemEl);
+      });
+    }
+
+    // RENDERIZAR EXPLORADOR DE ARCHIVOS
+    function renderExplorer() {
+      const content = document.getElementById('explorer-content');
+      const breadcrumb = document.getElementById('breadcrumb');
+      content.innerHTML = '';
+      selectedExplorerItem = null;
+
+      breadcrumb.textContent = currentFolder === fileSystem 
+        ? 'Escritorio' 
+        : `Escritorio > ${currentFolder.name}`;
+
+      if (currentFolder !== fileSystem) {
+        const backItem = document.createElement('div');
+        backItem.className = 'explorer-item';
+        backItem.innerHTML = `<img src="https://cdn-icons-png.flaticon.com/512/545/545680.png"><span>..Volver</span>`;
+        backItem.ondblclick = () => {
+          currentFolder = fileSystem;
+          renderExplorer();
+        };
+        content.appendChild(backItem);
+      }
+
+      currentFolder.children.forEach(item => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'explorer-item';
+        itemEl.innerHTML = `<img src="${icons[item.type]}"><span>${item.name}</span>`;
+        
+        itemEl.onclick = (e) => {
+          e.stopPropagation();
+          deselectExplorerItems();
+          itemEl.classList.add('selected');
+          selectedExplorerItem = item;
+        };
+
+        itemEl.ondblclick = (e) => {
+          e.stopPropagation();
+          if (item.type === 'folder') {
+            openFolderInExplorer(item);
+          } else {
+            alert(`No se puede abrir '${item.name}'. Solo las carpetas pueden abrirse.`);
+          }
+        };
+
+        content.appendChild(itemEl);
+      });
+    }
+
+    // EVENTO CLIC DERECHO
+    document.getElementById('desktop').addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      if (!e.target.closest('#file-explorer') && !e.target.closest('#instruction-bar')) {
+        const menu = document.getElementById('context-menu');
+        contextMenuPos = { x: e.clientX, y: e.clientY - 65 };
+        menu.style.left = contextMenuPos.x + 'px';
+        menu.style.top = e.clientY + 'px';
+        menu.style.display = 'block';
+      }
+    });
+
+    document.addEventListener('click', () => {
+      document.getElementById('context-menu').style.display = 'none';
+    });
+
+    // GENERAR NOMBRES PREDETERMINADOS SEGÚN EL TIPO
+    function getDefaultName(type) {
+      const count = itemCounter++;
+      switch(type) {
+        case 'folder': return "Nueva Carpeta " + count;
+        case 'word': return "Documento " + count + ".docx";
+        case 'excel': return "Hoja de Calculo " + count + ".xlsx";
+        case 'powerpoint': return "Presentacion " + count + ".pptx";
+        case 'pdf': return "Archivo " + count + ".pdf";
+        case 'png': return "Imagen " + count + ".png";
+        case 'jpg': return "Imagen " + count + ".jpg";
+        default: return "Archivo " + count;
+      }
+    }
+
+    // CREAR DESDE CLIC DERECHO
+    function createItemFromContext(type) {
+      const defaultName = getDefaultName(type);
+      const name = prompt(`Ingrese el nombre del nuevo ${type === 'folder' ? 'carpeta' : 'archivo'}:`, defaultName);
+      if (name) {
+        fileSystem.children.push({
+          id: Date.now(),
+          name: name,
+          type: type,
+          x: contextMenuPos.x,
+          y: contextMenuPos.y,
+          children: type === 'folder' ? [] : null
+        });
+        registerUserInteraction();
+        renderDesktop();
+        renderExplorer();
+      }
+    }
+
+    // CREAR DESDE EXPLORADOR
+    function createItemInExplorer(type) {
+      const defaultName = getDefaultName(type);
+      const name = prompt(`Ingrese el nombre del nuevo ${type === 'folder' ? 'carpeta' : 'archivo'}:`, defaultName);
+      if (name) {
+        currentFolder.children.push({
+          id: Date.now(),
+          name: name,
+          type: type,
+          x: Math.floor(Math.random() * 300) + 120,
+          y: Math.floor(Math.random() * 300) + 50,
+          children: type === 'folder' ? [] : null
+        });
+        registerUserInteraction();
+        renderDesktop();
+        renderExplorer();
+      }
+    }
+
+    // CAMBIAR NOMBRE
+    function renameSelectedItem() {
+      if (!selectedExplorerItem) {
+        alert("Selecciona un elemento del explorador primero.");
+        return;
+      }
+      const newName = prompt("Nuevo nombre:", selectedExplorerItem.name);
+      if (newName) {
+        selectedExplorerItem.name = newName;
+        registerUserInteraction();
+        renderDesktop();
+        renderExplorer();
+      }
+    }
+
+    // ELIMINAR ELEMENTO
+    function deleteSelectedItem() {
+      if (!selectedExplorerItem) {
+        alert("Selecciona un elemento del explorador primero.");
+        return;
+      }
+      const index = currentFolder.children.indexOf(selectedExplorerItem);
+      if (index > -1) {
+        currentFolder.children.splice(index, 1);
+        registerUserInteraction();
+        renderDesktop();
+        renderExplorer();
+      }
+    }
+
+    function openFolderInExplorer(folderObj) {
+      currentFolder = folderObj;
+      openExplorer();
+      renderExplorer();
+    }
+
+    function openExplorer() {
+      document.getElementById('file-explorer').style.display = 'flex';
+    }
+
+    function toggleExplorer() {
+      const explorer = document.getElementById('file-explorer');
+      explorer.style.display = (explorer.style.display === 'flex') ? 'none' : 'flex';
+    }
+
+    function deselectExplorerItems() {
+      document.querySelectorAll('.explorer-item').forEach(el => el.classList.remove('selected'));
+      selectedExplorerItem = null;
+    }
+
+    // MOUSE DRAG PARA MOVER VENTANA
+    const explorerWin = document.getElementById("file-explorer");
+    const header = explorerWin.querySelector(".window-header");
+    let isDragging = false, offset = [0,0];
+
+    header.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      offset = [explorerWin.offsetLeft - e.clientX, explorerWin.offsetTop - e.clientY];
+    });
+
+    document.addEventListener('mouseup', () => isDragging = false);
+
+    document.addEventListener('mousemove', (e) => {
+      if (isDragging) {
+        explorerWin.style.left = (e.clientX + offset[0]) + 'px';
+        explorerWin.style.top  = (e.clientY + offset[1]) + 'px';
+      }
+    });
+  </script>
+</body>
+</html>
